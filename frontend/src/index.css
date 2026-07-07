@@ -1,0 +1,172 @@
+/* Exabyting FIFA Tournament fonts (must precede @tailwind directives) */
+@import "@fontsource/rajdhani/400.css";
+@import "@fontsource/rajdhani/500.css";
+@import "@fontsource/rajdhani/600.css";
+@import "@fontsource/rajdhani/700.css";
+@import "@fontsource/oswald/500.css";
+@import "@fontsource/oswald/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-navy-950 text-black font-body antialiased;
+    /* Subtle accent wash at the top of the page on the slate canvas. */
+    background-image:
+      radial-gradient(
+        ellipse 70% 55% at 50% -10%,
+        rgba(0, 168, 255, 0.12),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 50% 35% at 50% 0%,
+        rgba(251, 191, 36, 0.06),
+        transparent 60%
+      );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  /* Faint football watermark in the bottom-right of the viewport. Negative
+     z-index keeps it behind all body content (positioned or not) while
+     staying above the body background. pointer-events: none so it never
+     blocks clicks. */
+  body::before {
+    content: "";
+    position: fixed;
+    right: -8vmin;
+    bottom: -10vmin;
+    width: 60vmin;
+    height: 60vmin;
+    background-image: url("/football.svg");
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0.05;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* A second, smaller ball drifting near the top-left for balance. */
+  body::after {
+    content: "";
+    position: fixed;
+    left: -6vmin;
+    top: 8vmin;
+    width: 28vmin;
+    height: 28vmin;
+    background-image: url("/football.svg");
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0.035;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  /* Custom scrollbar — light themed, accent thumb on hover */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-navy-800;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-navy-600 rounded;
+    border: 2px solid theme("colors.navy.800");
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-accent;
+  }
+
+  ::-webkit-scrollbar-corner {
+    @apply bg-navy-800;
+  }
+
+  /* Selection — accent blue, dark text */
+  ::selection {
+    background: theme("colors.accent.DEFAULT");
+    color: theme("colors.navy.950");
+  }
+
+  ::-moz-selection {
+    background: theme("colors.accent.DEFAULT");
+    color: theme("colors.navy.950");
+  }
+}
+
+@layer components {
+  /* Display title — for "EXA E-SPORTS" hero headings */
+  .text-display {
+    @apply font-display font-bold uppercase tracking-wider;
+  }
+
+  /* Stage / section header — "GROUP STAGE FIXTURES", "QUARTERFINALS", etc. */
+  .text-stage-header {
+    @apply font-heading font-bold uppercase tracking-wide;
+  }
+
+  /* Light card surface used for groups, fixtures, stat tiles */
+  .card-surface {
+    @apply bg-navy-800/60 backdrop-blur-sm border border-navy-700 rounded-lg shadow-card;
+  }
+
+  /* Status badges — qualification + match status. Darker text shades so
+     they stay readable on light backgrounds. */
+  .status-safe {
+    @apply bg-green-500/20 text-green-700 border border-green-500/40;
+  }
+
+  .status-in-race {
+    @apply bg-yellow-500/20 text-yellow-700 border border-yellow-500/40;
+  }
+
+  .status-eliminated {
+    @apply bg-red-500/20 text-red-700 border border-red-500/40;
+  }
+
+  .status-upcoming {
+    @apply bg-slate-500/20 text-slate-700 border border-slate-500/30;
+  }
+
+  .status-live {
+    @apply bg-red-500/20 text-red-700 border border-red-500/40 animate-pulse;
+  }
+
+  .status-completed {
+    @apply bg-navy-700 text-black border border-navy-600;
+  }
+}

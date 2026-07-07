@@ -1,0 +1,22 @@
+# --- Secrets / local env ---
+.env
+.env.local
+.env.*.local
+
+# --- macOS / Windows / IDE junk ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# --- Local tooling state ---
+.claude/
+
+# --- Logs ---
+*.log
+logs/
+
+# Build artefacts at the project root (per-package ones live in their own .gitignore)
+*.class

@@ -1,0 +1,41 @@
+# Docker Compose — frontend + backend only.
+# PostgreSQL is expected to run externally (on a separate Docker network or host).
+# Provide connection details via the root .env file (POSTGRES_HOST/PORT/DB/USER/PASSWORD).
+#
+# Usage:
+#   cp .env.example .env      # then edit POSTGRES_HOST etc.
+#   docker compose up -d      # build + start backend (:8080) and frontend (:5173)
+#   docker compose logs -f    # tail logs
+#   docker compose down       # stop + remove containers
+#   docker compose build      # rebuild images (needed after VITE_API_URL / pom changes)
+
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: esports-backend
+    env_file: .env
+    environment:
+      # The external PG service name + credentials come from .env.
+      # application.yml already reads these (POSTGRES_HOST/PORT/DB/USER/PASSWORD).
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    # If your PG lives on another Docker network, attach the backend to it with:
+    #   docker network connect <pg-network> esports-backend
+    # The hostname you set as POSTGRES_HOST must be resolvable from this container.
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Vite inlines this at build time. Rebuild with `docker compose build frontend`
+        # if you change it.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
+    container_name: esports-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

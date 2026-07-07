@@ -1,0 +1,26 @@
+# Local development profile.
+# Activate with SPRING_PROFILES_ACTIVE=dev (default) or --spring.profiles.active=dev.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    show-sql: true
+
+  flyway:
+    enabled: true
+    clean-disabled: false
+
+logging:
+  level:
+    com.exabyting.esports: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+    org.springframework.security: DEBUG
+
+app:
+  # In dev, fall back to permissive CORS for any Vite-origin convenience.
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}

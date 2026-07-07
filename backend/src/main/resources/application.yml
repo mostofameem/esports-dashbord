@@ -1,0 +1,64 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: exa-esports-backend
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  # JPA / Hibernate — schema is owned by Flyway; Hibernate only validates.
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+
+  # Flyway runs migrations on startup.
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  datasource:
+    # Default to split JDBC env vars; fall back to DATABASE_URL if provided.
+    url: ${DATABASE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:esports}}
+    username: ${POSTGRES_USER:${SPRING_DATASOURCE_USERNAME:postgres}}
+    password: ${POSTGRES_PASSWORD:${SPRING_DATASOURCE_PASSWORD:postgres}}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+# Application-specific configuration.
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-in-production-please-use-a-very-long-secret-key}
+    expiration-ms: ${JWT_EXPIRATION:86400000}
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  admin:
+    bootstrap:
+      # Used by BootstrapAdminRunner to seed the first admin when admin_user is empty.
+      # The V2 Flyway migration already seeds `admin` / `admin123` for local dev, so
+      # these only take effect in deployments that skip the seed or wipe the table.
+      username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:admin123}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+
+logging:
+  level:
+    com.exabyting.esports: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
