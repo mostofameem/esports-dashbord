@@ -4,7 +4,7 @@ import { format, isToday, isTomorrow, parseISO } from "date-fns";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Match, MatchStage } from "@/api/types";
-import { cn } from "@/lib/utils";
+import { cn, toUtcWallClock } from "@/lib/utils";
 
 const STAGE_ABBR: Record<MatchStage, string> = {
   GROUP: "Group",
@@ -25,7 +25,7 @@ interface Props {
  * "VS" between the two players.
  */
 export function NextMatchSpotlight({ match }: Props) {
-  const scheduled = match.scheduledAt ? parseISO(match.scheduledAt) : null;
+  const scheduled = match.scheduledAt ? toUtcWallClock(parseISO(match.scheduledAt)) : null;
   const dayLabel = scheduled ? formatDayLabel(scheduled) : "Unscheduled";
   const timeLabel = scheduled ? format(scheduled, "h:mm a") : null;
 

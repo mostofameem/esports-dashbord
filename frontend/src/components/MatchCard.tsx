@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PlayerChip } from "@/components/PlayerChip";
 import type { Match, MatchStage } from "@/api/types";
-import { cn } from "@/lib/utils";
+import { cn, toUtcWallClock } from "@/lib/utils";
 
 const STAGE_ABBR: Record<MatchStage, string> = {
   GROUP: "GRP",
@@ -50,7 +50,7 @@ export function MatchCard({
   const cancelled = status === "CANCELLED";
   const hasScore = match.scoreA !== null && match.scoreB !== null;
 
-  const scheduled = match.scheduledAt ? parseISO(match.scheduledAt) : null;
+  const scheduled = match.scheduledAt ? toUtcWallClock(parseISO(match.scheduledAt)) : null;
   const dayLabel = scheduled ? formatDayLabel(scheduled) : null;
   const timeLabel = scheduled ? format(scheduled, "h:mm a") : null;
 

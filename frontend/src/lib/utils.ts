@@ -29,3 +29,15 @@ export function chunkBy<T>(items: T[], size: number): T[][] {
   }
   return out;
 }
+
+/**
+ * Convert an absolute Date into a Date that, when formatted using local-TZ
+ * helpers (date-fns format/isToday/isTomorrow, native toLocaleString, etc.),
+ * shows the UTC wall-clock time instead of the viewer's local time.
+ *
+ * Use this when the backend stores instants in UTC and you want the UI to
+ * show the UTC time as-is rather than converting to the viewer's TZ.
+ */
+export function toUtcWallClock(date: Date): Date {
+  return new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+}

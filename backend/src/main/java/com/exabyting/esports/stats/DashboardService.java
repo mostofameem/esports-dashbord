@@ -14,6 +14,7 @@ import com.exabyting.esports.tournament.TournamentRepository;
 import com.exabyting.esports.tournament.TournamentStatus;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,9 +24,16 @@ import java.util.List;
 /**
  * Aggregates the dashboard snapshot.
  *
- * <p>Cached under {@code "dashboard"} for 30s (configurable via Spring's
- * cache config). Result submission paths call {@link #evict()} to bust the
- * cache so the dashboard updates immediately after a result is posted.
+ * <p>The bulk of the snapshot is cached under {@code "dashboard"} for 30s
+ * (configurable via Spring's cache config) and busted by {@link #evict()}.
+ * The {@code nextMatch} field is intentionally kept <em>outside</em> the
+ * cache — admins flipping a match to LIVE/COMPLETED should be reflected
+ * immediately on the dashboard without waiting for the cache TTL or an
+ * explicit evict.
+ *
+ * <p>Because Spring's @Cacheable is proxy-based, the public {@link #buildDashboard()}
+ * delegates to {@link #buildDashboardCached()} via an injected self-reference
+ * (the proxy) so the cache annotation actually fires.
  */
 @Service
 public class DashboardService {
@@ -39,6 +47,8 @@ public class DashboardService {
     private final GoalRepository goalRepository;
     private final StatsService statsService;
     private final MatchDtoMapper matchDtoMapper;
+    /** Self-reference through the Spring proxy so @Cacheable fires on internal calls. */
+    private final DashboardService self;
 
     public DashboardService(
             TournamentRepository tournamentRepository,
@@ -47,7 +57,8 @@ public class DashboardService {
             GroupRepository groupRepository,
             GoalRepository goalRepository,
             StatsService statsService,
-            MatchDtoMapper matchDtoMapper
+            MatchDtoMapper matchDtoMapper,
+            @Lazy DashboardService self
     ) {
         this.tournamentRepository = tournamentRepository;
         this.matchRepository = matchRepository;
@@ -56,12 +67,47 @@ public class DashboardService {
         this.goalRepository = goalRepository;
         this.statsService = statsService;
         this.matchDtoMapper = matchDtoMapper;
+        this.self = self;
     }
 
-    /** Build (or fetch from cache) the dashboard snapshot for the active tournament. */
+    /**
+     * Public dashboard entrypoint. Composes the cached base snapshot with a
+     * always-fresh {@code nextMatch} lookup so match-status changes show up
+     * on the dashboard without waiting for the cache to expire.
+     */
+    public DashboardDto buildDashboard() {
+        DashboardDto base = self.buildDashboardCached();
+        MatchDto nextMatch = self.fetchNextMatch();
+        return new DashboardDto(
+                base.tournamentName(),
+                base.status(),
+                base.currentStage(),
+                nextMatch,
+                base.matchesPlayed(),
+                base.remainingMatches(),
+                base.totalMatches(),
+                base.currentLeader(),
+                base.currentTopScorer(),
+                base.totalGoals(),
+                base.totalPlayers(),
+                base.totalGroups(),
+                base.champion()
+        );
+    }
+
+    /** Always-fresh next match lookup (lowest displayOrder UPCOMING). Not cached. */
+    @Transactional(readOnly = true)
+    public MatchDto fetchNextMatch() {
+        return matchRepository
+                .findFirstByStatusOrderByDisplayOrderAsc(MatchStatus.UPCOMING)
+                .map(matchDtoMapper::toListDto)
+                .orElse(null);
+    }
+
+    /** Cached portion of the dashboard — everything except {@code nextMatch}. */
     @Cacheable(CACHE)
     @Transactional(readOnly = true)
-    public DashboardDto buildDashboard() {
+    public DashboardDto buildDashboardCached() {
         Tournament tournament = tournamentRepository.findFirstByStatus(TournamentStatus.ACTIVE)
                 .or(() -> tournamentRepository.findFirstByStatus(TournamentStatus.DRAFT))
                 .orElse(null);
@@ -88,11 +134,6 @@ public class DashboardService {
         long totalMatches = all.stream().filter(m -> m.getStatus() != MatchStatus.CANCELLED).count();
         long matchesPlayed = all.stream().filter(m -> m.getStatus() == MatchStatus.COMPLETED).count();
         long remaining = totalMatches - matchesPlayed;
-
-        MatchDto nextMatch = matchRepository
-                .findFirstByStatusOrderByDisplayOrderAsc(MatchStatus.UPCOMING)
-                .map(matchDtoMapper::toListDto)
-                .orElse(null);
 
         DashboardDto.CurrentLeader leader = playerRepository.findFirstByOrderByPointsDesc()
                 .filter(p -> p.getPoints() > 0)
@@ -127,7 +168,7 @@ public class DashboardService {
                 tournament.getName(),
                 tournament.getStatus().name(),
                 tournament.getCurrentStage().name(),
-                nextMatch,
+                null,
                 matchesPlayed,
                 remaining,
                 totalMatches,
