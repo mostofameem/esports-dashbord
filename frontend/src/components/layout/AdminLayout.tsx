@@ -112,16 +112,9 @@ function AdminNavItem({ to, label, icon: Icon, end }: AdminNavItemProps) {
 function TopBar() {
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-navy-700 bg-navy-950/90 px-4 backdrop-blur-md md:px-8">
-      <div className="md:hidden">
-        <span className="text-display text-sm font-bold uppercase tracking-widest text-gold">
-          Admin
-        </span>
-      </div>
-      <div className="hidden md:block">
-        <p className="text-sm text-muted-foreground">
-          Manage the tournament from this panel.
-        </p>
-      </div>
+      <span className="text-display text-sm font-bold uppercase tracking-widest text-gold">
+        Admin
+      </span>
       <div className="flex items-center gap-2">
         <UserMenu />
         {/* MobileNav hamburger shows below md */}

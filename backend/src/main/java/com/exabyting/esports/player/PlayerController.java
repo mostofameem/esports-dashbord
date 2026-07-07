@@ -50,8 +50,11 @@ public class PlayerController {
 
     @GetMapping("/public/players/{id}/stats")
     public ApiResponse<PlayerStatsDto> stats(@PathVariable Long id) {
-        playerService.get(id); // ensure player exists
+        PlayerDto player = playerService.get(id); // ensures player exists + provides name/avatar
         return ApiResponse.ok(new PlayerStatsDto(
+                player.id(),
+                player.name(),
+                player.avatarUrl(),
                 matchService.getRecentForPlayer(id, 5),
                 List.of()
         ));

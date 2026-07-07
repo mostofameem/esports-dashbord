@@ -1,10 +1,9 @@
 package com.exabyting.esports.player.dto;
 
 /**
- * Lightweight match summary used inside {@link PlayerStatsDto}.
- *
- * <p>Shape is provisional — fields will be filled in once the Match module
- * (task 1.5) is available. Defined now so {@link PlayerStatsDto} compiles.
+ * Lightweight match summary used inside {@link PlayerStatsDto}. Oriented to
+ * one player's perspective: {@code scoreFor} is that player's score,
+ * {@code scoreAgainst} is the opponent's.
  */
 public record MatchSummaryDto(
         Long matchId,
@@ -12,6 +11,7 @@ public record MatchSummaryDto(
         String status,
         Long opponentId,
         String opponentName,
+        String opponentAvatarUrl,
         Integer scoreFor,
         Integer scoreAgainst,
         String result

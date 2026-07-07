@@ -53,6 +53,9 @@ export interface Player {
 }
 
 export interface PlayerStats {
+  playerId: number;
+  playerName: string;
+  playerAvatarUrl: string | null;
   recentMatches: MatchSummary[];
   /** Cumulative points after each played match — empty for now. */
   performanceChart: number[][];
@@ -63,7 +66,8 @@ export interface MatchSummary {
   stage: string;
   status: string;
   opponentId: number | null;
-  opponentName: string;
+  opponentName: string | null;
+  opponentAvatarUrl: string | null;
   scoreFor: number | null;
   scoreAgainst: number | null;
   result: string | null;
