@@ -11,7 +11,9 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY . .
 
 # Vite inlines VITE_* at build time, so this is the only chance to set it.
-ARG VITE_API_URL=http://localhost:8080/api
+# Default is the relative "/api" so the combined prod image (nginx proxying
+# to Spring Boot on the same origin) works without an absolute URL.
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN npm run build
