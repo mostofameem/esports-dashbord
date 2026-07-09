@@ -75,6 +75,9 @@ public class StatsService {
         TournamentStatsDto.PlayerStat cleanSheets = extremaByPlayerStat(
                 p -> p.getPlayed() > 0 ? (long) countCleanSheets(p.getId(), completed) : null, true);
         TournamentStatsDto.MostGoalsInMatch mostGoalsInMatch = computeMostGoalsInMatch(completed);
+        TournamentStatsDto.CardStats cardStats = computeCardStats(completed);
+        TournamentStatsDto.PlayerStat fairPlayLeader = extremaByPlayerStat(
+                p -> p.getPlayed() > 0 ? (long) p.getFairPlayPoints() : null, false);
 
         return new TournamentStatsDto(
                 totalGoals,
@@ -89,8 +92,20 @@ public class StatsService {
                 bestGd,
                 longestWinStreak,
                 cleanSheets,
-                mostGoalsInMatch
+                mostGoalsInMatch,
+                cardStats,
+                fairPlayLeader
         );
+    }
+
+    private TournamentStatsDto.CardStats computeCardStats(List<Match> completed) {
+        long yellow = 0;
+        long red = 0;
+        for (Match m : completed) {
+            yellow += m.getYellowA() + m.getYellowB();
+            red += m.getRedA() + m.getRedB();
+        }
+        return new TournamentStatsDto.CardStats(yellow, red);
     }
 
     private static int matchGoals(Match m) {

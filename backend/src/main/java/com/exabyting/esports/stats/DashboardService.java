@@ -91,7 +91,9 @@ public class DashboardService {
                 base.totalGoals(),
                 base.totalPlayers(),
                 base.totalGroups(),
-                base.champion()
+                base.champion(),
+                base.cards(),
+                base.fairPlayLeader()
         );
     }
 
@@ -126,6 +128,8 @@ public class DashboardService {
                     0,
                     playerRepository.count(),
                     groupRepository.count(),
+                    null,
+                    new DashboardDto.CardStats(0, 0),
                     null
             );
         }
@@ -154,6 +158,33 @@ public class DashboardService {
                 })
                 .orElse(null);
 
+        long totalYellow = 0;
+        long totalRed = 0;
+        for (Match m : all) {
+            if (m.getStatus() != MatchStatus.COMPLETED) {
+                continue;
+            }
+            totalYellow += m.getYellowA() + m.getYellowB();
+            totalRed += m.getRedA() + m.getRedB();
+        }
+        DashboardDto.CardStats cardStats = new DashboardDto.CardStats(totalYellow, totalRed);
+
+        // Fair play leader: lowest fair_play_points among players who've played.
+        DashboardDto.FairPlayLeader fairPlayLeader = null;
+        Player best = null;
+        for (Player p : playerRepository.findAll()) {
+            if (p.getPlayed() <= 0) {
+                continue;
+            }
+            if (best == null || p.getFairPlayPoints() < best.getFairPlayPoints()) {
+                best = p;
+            }
+        }
+        if (best != null) {
+            fairPlayLeader = new DashboardDto.FairPlayLeader(
+                    best.getId(), best.getName(), best.getFairPlayPoints());
+        }
+
         long totalGoals = statsService.tournamentStats().totalGoals();
 
         DashboardDto.Champion champion = null;
@@ -177,7 +208,9 @@ public class DashboardService {
                 totalGoals,
                 playerRepository.count(),
                 groupRepository.count(),
-                champion
+                champion,
+                cardStats,
+                fairPlayLeader
         );
     }
 

@@ -155,7 +155,9 @@ public class HeadToHeadService {
     private StandingRow withRank(StandingRow r, int rank) {
         return new StandingRow(
                 r.player(), r.played(), r.wins(), r.draws(), r.losses(),
-                r.gf(), r.ga(), r.gd(), r.points(), rank, r.status());
+                r.gf(), r.ga(), r.gd(), r.points(),
+                r.yellowCards(), r.redCards(), r.fairPlayPoints(),
+                rank, r.status());
     }
 
     /** One tier of the head-to-head mini-league. */
@@ -187,7 +189,8 @@ public class HeadToHeadService {
 
         StandingRow toRow() {
             return new StandingRow(
-                    player, played, wins, draws, losses, gf, ga, gd(), points, 0, null);
+                    player, played, wins, draws, losses, gf, ga, gd(), points,
+                    0, 0, 0, 0, null);
         }
     }
 }

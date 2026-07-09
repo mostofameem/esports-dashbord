@@ -19,7 +19,9 @@ public record TournamentStatsDto(
         PlayerStat bestGd,
         PlayerStat longestWinStreak,
         PlayerStat cleanSheets,
-        MostGoalsInMatch mostGoalsInMatch
+        MostGoalsInMatch mostGoalsInMatch,
+        CardStats cards,
+        PlayerStat fairPlayLeader
 ) {
     /** Match-level summary of the biggest-margin result. */
     public record BiggestWin(
@@ -45,6 +47,13 @@ public record TournamentStatsDto(
             String playerAName,
             String playerBName,
             int totalGoals
+    ) {
+    }
+
+    /** Tournament-wide card totals across completed matches. */
+    public record CardStats(
+            long totalYellow,
+            long totalRed
     ) {
     }
 }

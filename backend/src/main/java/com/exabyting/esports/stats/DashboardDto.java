@@ -21,7 +21,9 @@ public record DashboardDto(
         long totalGoals,
         long totalPlayers,
         long totalGroups,
-        Champion champion
+        Champion champion,
+        CardStats cards,
+        FairPlayLeader fairPlayLeader
 ) {
     /** Leader by group-stage points. */
     public record CurrentLeader(
@@ -44,6 +46,21 @@ public record DashboardDto(
             Long playerId,
             String name,
             String avatarUrl
+    ) {
+    }
+
+    /** Tournament-wide card totals across completed matches. */
+    public record CardStats(
+            long totalYellow,
+            long totalRed
+    ) {
+    }
+
+    /** Player with the lowest non-zero fair-play points; null until any match played. */
+    public record FairPlayLeader(
+            Long playerId,
+            String name,
+            int fairPlayPoints
     ) {
     }
 }

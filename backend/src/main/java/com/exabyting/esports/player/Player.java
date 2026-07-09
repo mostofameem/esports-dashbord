@@ -67,6 +67,17 @@ public class Player {
     @Column(name = "points")
     private int points = 0;
 
+    // Cached discipline columns — recomputed by StandingsService.recomputeAll()
+    // (group-stage only), same lifecycle as gf/ga/gd above.
+    @Column(name = "yellow_cards")
+    private int yellowCards = 0;
+
+    @Column(name = "red_cards")
+    private int redCards = 0;
+
+    @Column(name = "fair_play_points")
+    private int fairPlayPoints = 0;
+
     /** 1-based ranking within the group; {@code null} before group stage. */
     @Column(name = "rank")
     private Integer rank;
@@ -185,6 +196,30 @@ public class Player {
 
     public void setPoints(int points) {
         this.points = points;
+    }
+
+    public int getYellowCards() {
+        return yellowCards;
+    }
+
+    public void setYellowCards(int yellowCards) {
+        this.yellowCards = yellowCards;
+    }
+
+    public int getRedCards() {
+        return redCards;
+    }
+
+    public void setRedCards(int redCards) {
+        this.redCards = redCards;
+    }
+
+    public int getFairPlayPoints() {
+        return fairPlayPoints;
+    }
+
+    public void setFairPlayPoints(int fairPlayPoints) {
+        this.fairPlayPoints = fairPlayPoints;
     }
 
     public Integer getRank() {

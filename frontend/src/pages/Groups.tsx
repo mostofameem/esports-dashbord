@@ -102,7 +102,7 @@ export default function Groups() {
           title="Full standings"
           description="The complete table for every group."
         />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           {groups.map((group) => (
             <GroupStandingsPanel
               key={group.id}
@@ -143,11 +143,7 @@ function GroupStandingsPanel({ group, rows }: GroupStandingsPanelProps) {
       </CardHeader>
       <CardContent>
         {rows.length > 0 ? (
-          <StandingsTable
-            rows={rows}
-            qualifyingSpots={QUALIFYING_SPOTS}
-            compact
-          />
+          <StandingsTable rows={rows} qualifyingSpots={QUALIFYING_SPOTS} />
         ) : (
           <p className="py-6 text-center text-sm text-muted-foreground">
             No players in this group yet.

@@ -81,6 +81,21 @@ public class Match {
     @Column(name = "display_order", nullable = false)
     private int displayOrder = 0;
 
+    // ---- discipline (per side) --------------------------------------------
+    // Folded into player.yellow_cards / red_cards / fair_play_points by
+    // StandingsService.recomputeAll() — same pattern as scoreA/scoreB → gf/ga/gd.
+    @Column(name = "yellow_a", nullable = false)
+    private int yellowA = 0;
+
+    @Column(name = "yellow_b", nullable = false)
+    private int yellowB = 0;
+
+    @Column(name = "red_a", nullable = false)
+    private int redA = 0;
+
+    @Column(name = "red_b", nullable = false)
+    private int redB = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -215,6 +230,38 @@ public class Match {
 
     public void setDisplayOrder(int displayOrder) {
         this.displayOrder = displayOrder;
+    }
+
+    public int getYellowA() {
+        return yellowA;
+    }
+
+    public void setYellowA(int yellowA) {
+        this.yellowA = yellowA;
+    }
+
+    public int getYellowB() {
+        return yellowB;
+    }
+
+    public void setYellowB(int yellowB) {
+        this.yellowB = yellowB;
+    }
+
+    public int getRedA() {
+        return redA;
+    }
+
+    public void setRedA(int redA) {
+        this.redA = redA;
+    }
+
+    public int getRedB() {
+        return redB;
+    }
+
+    public void setRedB(int redB) {
+        this.redB = redB;
     }
 
     public Instant getCreatedAt() {
