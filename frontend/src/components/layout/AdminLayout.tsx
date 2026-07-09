@@ -20,7 +20,6 @@ const ADMIN_NAV = [
   { to: "/admin/players", label: "Players", icon: Users, end: false },
   { to: "/admin/groups", label: "Groups", icon: Gamepad2, end: false },
   { to: "/admin/fixtures", label: "Fixtures", icon: Calendar, end: false },
-  { to: "/admin/results", label: "Results", icon: Trophy, end: false },
   { to: "/admin/knockout", label: "Knockout", icon: Trophy, end: false },
   { to: "/admin/settings", label: "Settings", icon: Settings, end: false },
 ] as const;

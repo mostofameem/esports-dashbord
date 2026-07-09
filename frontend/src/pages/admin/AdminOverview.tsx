@@ -14,8 +14,7 @@ import { useDashboard } from "@/api/hooks/useTournament";
 const TILES = [
   { to: "/admin/players", label: "Players", icon: Users, description: "Manage the roster" },
   { to: "/admin/groups", label: "Groups", icon: Gamepad2, description: "Create and assign groups" },
-  { to: "/admin/fixtures", label: "Fixtures", icon: Calendar, description: "Generate and schedule" },
-  { to: "/admin/results", label: "Results", icon: Trophy, description: "Enter match results" },
+  { to: "/admin/fixtures", label: "Fixtures", icon: Calendar, description: "Schedule and enter results" },
   { to: "/admin/knockout", label: "Knockout", icon: Trophy, description: "Generate the bracket" },
   { to: "/admin/settings", label: "Settings", icon: Settings, description: "Tournament controls" },
 ] as const;

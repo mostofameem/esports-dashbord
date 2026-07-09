@@ -18,7 +18,6 @@ import AdminOverview from "@/pages/admin/AdminOverview";
 import AdminPlayers from "@/pages/admin/AdminPlayers";
 import AdminGroups from "@/pages/admin/AdminGroups";
 import AdminFixtures from "@/pages/admin/AdminFixtures";
-import AdminResults from "@/pages/admin/AdminResults";
 import AdminKnockout from "@/pages/admin/AdminKnockout";
 import AdminSettings from "@/pages/admin/AdminSettings";
 
@@ -43,7 +42,6 @@ export default function App() {
             <Route path="/admin/players" element={<AdminPlayers />} />
             <Route path="/admin/groups" element={<AdminGroups />} />
             <Route path="/admin/fixtures" element={<AdminFixtures />} />
-            <Route path="/admin/results" element={<AdminResults />} />
             <Route path="/admin/knockout" element={<AdminKnockout />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
           </Route>

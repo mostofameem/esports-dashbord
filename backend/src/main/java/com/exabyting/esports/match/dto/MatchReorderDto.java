@@ -10,7 +10,8 @@ import java.util.List;
  * Payload for {@code PUT /api/admin/matches/reorder}.
  *
  * <p>Each entry pairs a match id with its new {@code displayOrder}; the service
- * applies them all in one transaction and refuses non-{@code UPCOMING} matches.
+ * applies them all in one transaction. Any match can be repositioned regardless
+ * of status.
  */
 public record MatchReorderDto(
         @Valid

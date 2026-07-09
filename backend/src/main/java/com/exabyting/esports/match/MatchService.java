@@ -182,21 +182,16 @@ public class MatchService {
     }
 
     /**
-     * Apply new {@code displayOrder} values to a batch of matches. Refuses
-     * non-{@code UPCOMING} matches — once a match has been played its position
-     * in the admin table is final, and silently reordering it would surprise
-     * the admin. Returns the full re-sorted list (as a single "page" so the
-     * cache shape matches {@link #listForAdmin}).
+     * Apply new {@code displayOrder} values to a batch of matches. Any match
+     * can be repositioned regardless of status — the admin explicitly owns
+     * the visual order of the table, including finished matches. Returns the
+     * full re-sorted list (as a single "page" so the cache shape matches
+     * {@link #listForAdmin}).
      */
     @Transactional
     public Page<MatchDto> reorder(MatchReorderDto dto) {
         for (MatchReorderDto.Item item : dto.items()) {
             Match match = requireMatch(item.id());
-            if (match.getStatus() != MatchStatus.UPCOMING) {
-                throw new IllegalStateException(
-                        "Match " + item.id() + " is " + match.getStatus()
-                                + " — only UPCOMING can be reordered");
-            }
             match.setDisplayOrder(item.displayOrder());
         }
         List<MatchDto> reSorted = repository.findAll().stream()

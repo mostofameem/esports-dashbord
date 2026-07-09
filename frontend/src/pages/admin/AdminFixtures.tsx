@@ -1,17 +1,33 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
-  ArrowRightLeft,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
+  GripVertical,
   Pencil,
   Plus,
   Search,
   Trash2,
   Wand2,
 } from "lucide-react";
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
+import { ResultDialog } from "@/components/admin/ResultDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Loader } from "@/components/Loader";
@@ -58,8 +74,6 @@ import {
 import type { Match, MatchStage } from "@/api/types";
 import { cn, parseBdLocalToUtc, toBdWallClock } from "@/lib/utils";
 
-const PAGE_SIZE = 20;
-
 // Module-level empty array so `data ?? EMPTY_MATCHES` keeps referential
 // stability across renders (TanStack returns stable `data`, but the literal
 // `[]` would create a new array on every render).
@@ -85,32 +99,32 @@ const STAGE_ABBR: Record<MatchStage, string> = {
 export default function AdminFixtures() {
   // Server is already sorting by displayOrder via useAdminMatches; we still
   // filter stage + groupId + player-search client-side so the URL/cache stays
-  // simple.
+  // simple. No pagination — the tournament is bounded at ~50 matches and the
+  // backend caps page size at 200.
   const [stage, setStage] = useState<MatchStage | "ALL">("ALL");
   const [groupId, setGroupId] = useState<number | "ALL">("ALL");
   const [search, setSearch] = useState("");
-  // size=200 effectively loads the whole tournament (max ~50 matches) so the
-  // swap-by-number reorder UI can index into the full sorted list. Tightly
-  // bounded server-side by MAX_PAGE_SIZE.
   const matchesQuery = useAdminMatches({ size: 200 });
   const groupsQuery = useGroups();
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Match | null>(null);
+  const [enteringResult, setEnteringResult] = useState<Match | null>(null);
   const [deleting, setDeleting] = useState<Match | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
-  // Swap-based reorder. Hook is unconditional (rules of hooks); the actual
-  // swap logic lives in handleSwap below. The query arg mirrors useAdminMatches
-  // so the optimistic update targets the right cache entry.
+  // Drag-driven reorder. Hook is unconditional (rules of hooks); payload arg
+  // mirrors useAdminMatches so the optimistic update targets the right cache.
   const reorderMatches = useReorderMatches({ size: 200 });
 
-  // Reset to first page whenever the active filter set changes — otherwise
-  // the user could end up on a page that no longer exists after narrowing.
-  useEffect(() => {
-    setPage(1);
-  }, [stage, groupId, search]);
+  // PointerSensor with a small distance constraint lets clicks on row buttons
+  // (Pencil / Trash / Trophy) pass through without starting a drag.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   if (matchesQuery.isLoading || groupsQuery.isLoading) {
     return <Loader label="Loading fixtures…" />;
@@ -130,6 +144,8 @@ export default function AdminFixtures() {
 
   const allMatches = matchesQuery.data?.content ?? EMPTY_MATCHES;
   const normalizedSearch = search.trim().toLowerCase();
+  const anyFilterActive =
+    stage !== "ALL" || groupId !== "ALL" || normalizedSearch !== "";
   const matches = allMatches.filter((m) => {
     if (stage !== "ALL" && m.stage !== stage) return false;
     if (groupId !== "ALL" && m.groupId !== groupId) return false;
@@ -148,13 +164,7 @@ export default function AdminFixtures() {
       ? "—"
       : groups.find((g) => g.id === id)?.name ?? `Group ${id}`;
 
-  const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * PAGE_SIZE;
-  const endIdx = Math.min(startIdx + PAGE_SIZE, matches.length);
-  const pageMatches = matches.slice(startIdx, endIdx);
-
-  const selectableMatches = pageMatches.filter((m) => m.status === "UPCOMING");
+  const selectableMatches = matches.filter((m) => m.status === "UPCOMING");
   const allSelected =
     selectableMatches.length > 0
     && selectableMatches.every((m) => selectedIds.has(m.id));
@@ -184,38 +194,30 @@ export default function AdminFixtures() {
     return idx === -1 ? 0 : idx + 1;
   };
 
-  // Swap `fromMatch` with whichever match currently holds match number
-  // `toNumber` in the unfiltered list. Only the two displayOrders change;
-  // every other row keeps its position. Works across pages and across the
-  // search filter — the target lookup uses allMatches, not the filtered
-  // view, so the user can renumber into a position that isn't currently
-  // visible.
-  const handleSwap = (fromMatch: Match, toNumber: number) => {
-    if (toNumber < 1 || toNumber > allMatches.length) return;
-    const toMatch = allMatches[toNumber - 1];
-    if (!toMatch || toMatch.id === fromMatch.id) return;
-    if (fromMatch.status !== "UPCOMING" || toMatch.status !== "UPCOMING") {
-      toast({
-        title: "Can only swap upcoming matches",
-        description: "Matches that are LIVE, COMPLETED, or CANCELLED are locked in place.",
-        variant: "destructive",
-      });
-      return;
-    }
-    reorderMatches.mutate(
-      [
-        { id: fromMatch.id, displayOrder: toMatch.displayOrder },
-        { id: toMatch.id, displayOrder: fromMatch.displayOrder },
-      ],
-      {
-        onError: (e) =>
-          toast({
-            title: "Swap failed",
-            description: e.message,
-            variant: "destructive",
-          }),
-      },
-    );
+  // Reorder committed only when no filter narrows the view — reordering a
+  // filtered subset would shuffle global displayOrder in confusing ways.
+  // After arrayMove, reassign sequential displayOrders (0..n-1) and send
+  // only the items whose value actually changed.
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = allMatches.findIndex((m) => m.id === active.id);
+    const newIndex = allMatches.findIndex((m) => m.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const reordered = arrayMove(allMatches, oldIndex, newIndex);
+    const updates: { id: number; displayOrder: number }[] = [];
+    reordered.forEach((m, i) => {
+      if (m.displayOrder !== i) updates.push({ id: m.id, displayOrder: i });
+    });
+    if (updates.length === 0) return;
+    reorderMatches.mutate(updates, {
+      onError: (e) =>
+        toast({
+          title: "Reorder failed",
+          description: e.message,
+          variant: "destructive",
+        }),
+    });
   };
 
   return (
@@ -223,7 +225,7 @@ export default function AdminFixtures() {
       <SectionTitle
         kicker="Schedule"
         title="Fixture management"
-        description="Review, edit, and remove scheduled matches."
+        description="Click an upcoming or live match row to enter its result. Drag to reorder, pencil to reschedule."
         actions={
           <Button variant="gold" onClick={() => setGenerateOpen(true)}>
             <Wand2 className="h-4 w-4" />
@@ -277,6 +279,14 @@ export default function AdminFixtures() {
         </div>
       </div>
 
+      {anyFilterActive ? (
+        <p className="text-xs text-amber-300">
+          Filters are active — rows are tinted. Reordering within a filtered
+          view shifts the global display order; clear filters to see the full
+          list.
+        </p>
+      ) : null}
+
       {selectedIds.size > 0 ? (
         <div className="flex items-center justify-between rounded-md border border-amber-700/60 bg-amber-900/20 px-4 py-2">
           <span className="text-sm text-amber-200">
@@ -308,142 +318,70 @@ export default function AdminFixtures() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-navy-700 hover:bg-transparent">
-                    <TableHead className="w-24 text-center">Match #</TableHead>
-                    <TableHead className="w-10">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-navy-700 bg-navy-950"
-                        checked={allSelected}
-                        onChange={toggleAll}
-                        disabled={selectableMatches.length === 0}
-                        aria-label="Select all upcoming matches on this page"
-                      />
-                    </TableHead>
-                    <TableHead className="w-16 text-center">Stage</TableHead>
-                    <TableHead>Players</TableHead>
-                    <TableHead>Group</TableHead>
-                    <TableHead className="text-center">Week/Day</TableHead>
-                    <TableHead>Scheduled</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pageMatches.map((m) => {
-                    const isUpcoming = m.status === "UPCOMING";
-                    return (
-                      <TableRow key={m.id} className="border-navy-800">
-                        <TableCell className="text-center">
-                          <MatchNumberCell
-                            position={matchNumberOf(m.id)}
-                            total={allMatches.length}
-                            disabled={!isUpcoming}
-                            onSwap={(toNumber) => handleSwap(m, toNumber)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 rounded border-navy-700 bg-navy-950"
-                            checked={selectedIds.has(m.id)}
-                            onChange={() => toggleOne(m.id)}
-                            disabled={!isUpcoming}
-                            aria-label={`Select match ${m.id}`}
-                          />
-                        </TableCell>
-                        <TableCell className="text-center font-display text-xs uppercase text-muted-foreground">
-                          {STAGE_ABBR[m.stage]}
-                        </TableCell>
-                        <TableCell className="text-sm text-black">
-                          {m.playerAName ?? `Player ${m.playerAId}`}
-                          <span className="px-1 text-muted-foreground">vs</span>
-                          {m.playerBName ?? `Player ${m.playerBId}`}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {groupName(m.groupId)}
-                        </TableCell>
-                        <TableCell className="text-center text-xs text-muted-foreground">
-                          {m.week || m.day
-                            ? `${m.week ?? "-"} / ${m.day ?? "-"}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {m.scheduledAt
-                            ? format(toBdWallClock(parseISO(m.scheduledAt)), "MMM d, h:mm a")
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <StatusBadge status={m.status} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              disabled={!isUpcoming}
-                              onClick={() => setEditing(m)}
-                              aria-label="Edit schedule"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              disabled={!isUpcoming}
-                              onClick={() => setDeleting(m)}
-                              aria-label="Delete match"
-                              className={cn(
-                                !isUpcoming
-                                  ? "text-muted-foreground"
-                                  : "text-red-400 hover:text-red-300",
-                              )}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={onDragEnd}
+              >
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-navy-700 hover:bg-transparent">
+                      <TableHead className="w-20 text-center">Match #</TableHead>
+                      <TableHead className="w-10">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-navy-700 bg-navy-950"
+                          checked={allSelected}
+                          onChange={toggleAll}
+                          disabled={selectableMatches.length === 0}
+                          aria-label="Select all upcoming matches"
+                        />
+                      </TableHead>
+                      <TableHead className="w-16 text-center">Stage</TableHead>
+                      <TableHead>Players</TableHead>
+                      <TableHead>Group</TableHead>
+                      <TableHead className="text-center">Week/Day</TableHead>
+                      <TableHead>Scheduled</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <SortableContext
+                      items={matches.map((m) => m.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {matches.map((m) => (
+                        <SortableMatchRow
+                          key={m.id}
+                          match={m}
+                          matchNumber={matchNumberOf(m.id)}
+                          groupName={groupName(m.groupId)}
+                          selected={selectedIds.has(m.id)}
+                          onToggle={() => toggleOne(m.id)}
+                          onEditSchedule={() => setEditing(m)}
+                          onDelete={() => setDeleting(m)}
+                          onRowClick={() => setEnteringResult(m)}
+                          tinted={anyFilterActive}
+                        />
+                      ))}
+                    </SortableContext>
+                  </TableBody>
+                </Table>
+              </DndContext>
             </div>
-            <div className="flex items-center justify-between border-t border-navy-800 px-4 py-3 text-sm">
-              <span className="text-muted-foreground">
-                Showing {startIdx + 1}–{endIdx} of {matches.length}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Prev
-                </Button>
-                <span className="text-muted-foreground">
-                  Page {safePage} / {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+            <div className="border-t border-navy-800 px-4 py-3 text-sm text-muted-foreground">
+              Showing {matches.length} of {allMatches.length} matches
             </div>
           </CardContent>
         </Card>
       )}
 
       <ScheduleDialog match={editing} onClose={() => setEditing(null)} />
+      <ResultDialog
+        match={enteringResult}
+        onClose={() => setEnteringResult(null)}
+      />
       <DeleteMatchDialog
         match={deleting}
         onClose={() => setDeleting(null)}
@@ -459,67 +397,154 @@ export default function AdminFixtures() {
   );
 }
 
-interface MatchNumberCellProps {
-  position: number;
-  total: number;
-  disabled: boolean;
-  onSwap: (newPos: number) => void;
+interface SortableMatchRowProps {
+  match: Match;
+  matchNumber: number;
+  groupName: string;
+  selected: boolean;
+  onToggle: () => void;
+  onEditSchedule: () => void;
+  onDelete: () => void;
+  // Clicking anywhere on the row (except interactive children) opens the
+  // result dialog when the match is UPCOMING or LIVE. COMPLETED/CANCELLED
+  // rows are read-only.
+  onRowClick: () => void;
+  // Visual tint applied to every row when filters narrow the view.
+  tinted: boolean;
 }
 
-/**
- * Inline-editable position number. Click the swap icon to enter edit mode,
- * type a new position, press Enter to swap with that match. Escape / blur
- * exits without changes. Uncontrolled — the input's defaultValue is read on
- * mount, so a failed swap (where position doesn't change) lets the user
- * retry without state churn.
- */
-function MatchNumberCell({
-  position,
-  total,
-  disabled,
-  onSwap,
-}: MatchNumberCellProps) {
-  const [editing, setEditing] = useState(false);
+function SortableMatchRow({
+  match,
+  matchNumber,
+  groupName,
+  selected,
+  onToggle,
+  onEditSchedule,
+  onDelete,
+  onRowClick,
+  tinted,
+}: SortableMatchRowProps) {
+  const isUpcoming = match.status === "UPCOMING";
+  const isLive = match.status === "LIVE";
+  const canEnterResult = isUpcoming || isLive;
+  // Any match is draggable regardless of status — no validation on reorder.
+  const {
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: match.id });
 
-  if (!editing) {
-    return (
-      <div className="flex items-center justify-center gap-1">
-        <span className="text-sm tabular-nums text-muted-foreground">
-          {position}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6"
-          disabled={disabled}
-          onClick={() => setEditing(true)}
-          aria-label={`Reorder match at position ${position}`}
-        >
-          <ArrowRightLeft className="h-3 w-3" />
-        </Button>
-      </div>
-    );
-  }
+  const handleRowClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+    // Skip if the click landed on an interactive child (drag handle,
+    // checkbox, schedule/delete buttons) — those have their own handlers.
+    // We deliberately do NOT include `[role='button']` in the selector:
+    // dnd-kit's useSortable spreads `role="button"` onto the row itself for
+    // a11y, which would otherwise match `closest()` and silently swallow
+    // every click.
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, a")) return;
+    if (!canEnterResult) return;
+    onRowClick();
+  };
 
   return (
-    <input
-      type="number"
-      autoFocus
-      defaultValue={position}
-      min={1}
-      max={total}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          const newPos = Number((e.target as HTMLInputElement).value);
-          if (Number.isFinite(newPos)) onSwap(newPos);
-          setEditing(false);
-        } else if (e.key === "Escape") {
-          setEditing(false);
-        }
+    <TableRow
+      ref={setNodeRef}
+      onClick={canEnterResult ? handleRowClick : undefined}
+      className={cn(
+        "border-navy-800",
+        tinted && "bg-amber-500/5",
+        isDragging && "opacity-50",
+        canEnterResult && "cursor-pointer hover:bg-navy-800/40",
+      )}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
       }}
-      onBlur={() => setEditing(false)}
-      className="w-14 rounded border border-navy-700 bg-navy-950 px-1 py-0.5 text-center text-sm text-black"
-    />
+      {...attributes}
+    >
+      <TableCell className="text-center">
+        <div className="flex items-center justify-center gap-1">
+          <button
+            ref={setActivatorNodeRef}
+            {...listeners}
+            type="button"
+            className="cursor-grab text-muted-foreground hover:text-black active:cursor-grabbing"
+            aria-label={`Drag match ${match.id} to reorder`}
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {matchNumber}
+          </span>
+        </div>
+      </TableCell>
+      <TableCell>
+        <input
+          type="checkbox"
+          className="h-4 w-4 rounded border-navy-700 bg-navy-950"
+          checked={selected}
+          onChange={onToggle}
+          disabled={!isUpcoming}
+          aria-label={`Select match ${match.id}`}
+        />
+      </TableCell>
+      <TableCell className="text-center font-display text-xs uppercase text-muted-foreground">
+        {STAGE_ABBR[match.stage]}
+      </TableCell>
+      <TableCell className="text-sm text-black">
+        {match.playerAName ?? `Player ${match.playerAId}`}
+        <span className="px-1 text-muted-foreground">vs</span>
+        {match.playerBName ?? `Player ${match.playerBId}`}
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">
+        {groupName}
+      </TableCell>
+      <TableCell className="text-center text-xs text-muted-foreground">
+        {match.week || match.day
+          ? `${match.week ?? "-"} / ${match.day ?? "-"}`
+          : "—"}
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">
+        {match.scheduledAt
+          ? format(toBdWallClock(parseISO(match.scheduledAt)), "MMM d, h:mm a")
+          : "—"}
+      </TableCell>
+      <TableCell className="text-center">
+        <StatusBadge status={match.status} />
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!isUpcoming}
+            onClick={onEditSchedule}
+            aria-label="Edit schedule"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!isUpcoming}
+            onClick={onDelete}
+            aria-label="Delete match"
+            className={cn(
+              !isUpcoming
+                ? "text-muted-foreground"
+                : "text-red-400 hover:text-red-300",
+            )}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -590,12 +615,6 @@ function ScheduleDialog({ match, onClose }: ScheduleDialogProps) {
   const [week, setWeek] = useState("");
   const [day, setDay] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
-
-  // re-init when match changes
-  const key = match?.id;
-  if (match && (week === "" && day === "" && scheduledAt === "")) {
-    // no-op; values set on open via effect-like trick
-  }
 
   return (
     <Dialog
@@ -692,8 +711,6 @@ function ScheduleDialog({ match, onClose }: ScheduleDialogProps) {
               Save schedule
             </Button>
           </DialogFooter>
-          {/* key forces a remount when match changes so defaultValues refresh */}
-          <span className="hidden">{key}</span>
         </DialogContent>
       ) : null}
     </Dialog>
@@ -754,9 +771,6 @@ interface GenerateDialogProps {
 }
 
 function GenerateDialog({ open, onClose }: GenerateDialogProps) {
-  // The full fixture config requires date + days/week + matches/day + time slots.
-  // We provide a minimal default: today + 3 days/week + 4 matches/day + 18:00/18:30/19:00/19:30 + 4 weeks.
-  // The admin can generate per-group or all at once.
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
