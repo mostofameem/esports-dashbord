@@ -39,6 +39,7 @@ import { useGroups } from "@/api/hooks/useGroups";
 import { useAdminMatches, useClearResult, useSubmitResult } from "@/api/hooks/useMatches";
 import { useMatch } from "@/api/hooks/useMatches";
 import type { GoalInput, Match, MatchStage, MatchStatus } from "@/api/types";
+import { toBdWallClock } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 
@@ -237,7 +238,7 @@ export default function AdminResults() {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {m.scheduledAt
-                          ? format(parseISO(m.scheduledAt), "MMM d, h:mm a")
+                          ? format(toBdWallClock(parseISO(m.scheduledAt)), "MMM d, h:mm a")
                           : "—"}
                       </TableCell>
                       <TableCell className="text-center text-sm">

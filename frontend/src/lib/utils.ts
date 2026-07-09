@@ -31,13 +31,30 @@ export function chunkBy<T>(items: T[], size: number): T[][] {
 }
 
 /**
- * Convert an absolute Date into a Date that, when formatted using local-TZ
- * helpers (date-fns format/isToday/isTomorrow, native toLocaleString, etc.),
- * shows the UTC wall-clock time instead of the viewer's local time.
- *
- * Use this when the backend stores instants in UTC and you want the UI to
- * show the UTC time as-is rather than converting to the viewer's TZ.
+ * Asia/Dhaka offset in minutes. Dhaka has never observed DST, so a fixed +6
+ * is correct indefinitely — no need to pull in a full timezone library.
  */
-export function toUtcWallClock(date: Date): Date {
-  return new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+const BD_OFFSET_MIN = 6 * 60;
+
+/**
+ * Shift a UTC instant so that local-TZ formatters (date-fns format/isToday/
+ * isTomorrow, native toLocaleString, …) render the Asia/Dhaka wall-clock
+ * instead of the viewer's device time. The backend stores `Instant` in UTC;
+ * this is the single source of truth for "show me Dhaka time" in the UI.
+ */
+export function toBdWallClock(date: Date): Date {
+  return new Date(
+    date.getTime() + (BD_OFFSET_MIN + date.getTimezoneOffset()) * 60000,
+  );
+}
+
+/**
+ * Parse a naive datetime-local string ("yyyy-MM-dd'T'HH:mm") as Asia/Dhaka
+ * wall-clock and return the corresponding UTC instant. Anchoring the string
+ * with an explicit "+06:00" offset makes `new Date(...)` interpret it the same
+ * way regardless of the admin's device TZ — admin input is no longer tied to
+ * the admin's browser timezone.
+ */
+export function parseBdLocalToUtc(naiveLocal: string): Date {
+  return new Date(`${naiveLocal}:00+06:00`);
 }

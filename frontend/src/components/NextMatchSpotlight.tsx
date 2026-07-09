@@ -4,7 +4,7 @@ import { format, isToday, isTomorrow, parseISO } from "date-fns";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Match, MatchStage } from "@/api/types";
-import { cn, toUtcWallClock } from "@/lib/utils";
+import { cn, toBdWallClock } from "@/lib/utils";
 
 const STAGE_ABBR: Record<MatchStage, string> = {
   GROUP: "Group",
@@ -25,7 +25,7 @@ interface Props {
  * "VS" between the two players.
  */
 export function NextMatchSpotlight({ match }: Props) {
-  const scheduled = match.scheduledAt ? toUtcWallClock(parseISO(match.scheduledAt)) : null;
+  const scheduled = match.scheduledAt ? toBdWallClock(parseISO(match.scheduledAt)) : null;
   const dayLabel = scheduled ? formatDayLabel(scheduled) : "Unscheduled";
   const timeLabel = scheduled ? format(scheduled, "h:mm a") : null;
 
@@ -59,9 +59,9 @@ export function NextMatchSpotlight({ match }: Props) {
           avatarUrl={match.playerAAvatarUrl}
         />
 
-        <div className="flex flex-col items-center px-2">
+        <div className="flex flex-col items-center px-3 sm:px-4">
           <Flame className="mb-1 h-5 w-5 text-orange-500" aria-hidden strokeWidth={2.5} />
-          <span className="bg-gradient-to-br from-orange-500 via-gold to-orange-500 bg-clip-text font-display text-3xl font-black italic tracking-tight text-transparent drop-shadow-[0_0_12px_rgba(251,191,36,0.35)] sm:text-5xl">
+          <span className="bg-gradient-to-br from-orange-500 via-gold to-orange-500 bg-clip-text pe-1 font-display text-3xl font-black italic tracking-tight text-transparent drop-shadow-[0_0_12px_rgba(251,191,36,0.35)] sm:pe-2 sm:text-5xl">
             VS
           </span>
         </div>

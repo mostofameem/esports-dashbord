@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -174,6 +174,10 @@ public class FixtureService {
      * configured weeks/days/slots.
      */
     static final class Scheduler {
+        // Admin enters kickoff slots as Dhaka wall-clock ("18:00"); the system
+        // stores UTC. Asia/Dhaka has no DST, so a fixed ZoneId is safe.
+        private static final ZoneId BD_ZONE = ZoneId.of("Asia/Dhaka");
+
         private final LocalDate anchor;
         private final int daysPerWeek;
         private final int matchesPerDay;
@@ -186,7 +190,7 @@ public class FixtureService {
         private int slotIdx;
 
         Scheduler(FixtureConfigDto config) {
-            this.anchor = config.startDate().atZone(ZoneOffset.UTC).toLocalDate();
+            this.anchor = config.startDate().atZone(BD_ZONE).toLocalDate();
             this.daysPerWeek = config.daysPerWeek();
             this.matchesPerDay = config.matchesPerDay();
             this.timeSlots = config.timeSlots();
@@ -218,7 +222,7 @@ public class FixtureService {
                     }
                 }
             }
-            return date.atTime(time).toInstant(ZoneOffset.UTC);
+            return date.atTime(time).atZone(BD_ZONE).toInstant();
         }
 
         int currentWeek() {

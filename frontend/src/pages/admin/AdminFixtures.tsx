@@ -56,7 +56,7 @@ import {
   useUpdateMatch,
 } from "@/api/hooks/useMatches";
 import type { Match, MatchStage } from "@/api/types";
-import { cn } from "@/lib/utils";
+import { cn, parseBdLocalToUtc, toBdWallClock } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 
@@ -372,7 +372,7 @@ export default function AdminFixtures() {
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {m.scheduledAt
-                            ? format(parseISO(m.scheduledAt), "MMM d, h:mm a")
+                            ? format(toBdWallClock(parseISO(m.scheduledAt)), "MMM d, h:mm a")
                             : "—"}
                         </TableCell>
                         <TableCell className="text-center">
@@ -650,7 +650,7 @@ function ScheduleDialog({ match, onClose }: ScheduleDialogProps) {
                 type="datetime-local"
                 defaultValue={
                   match.scheduledAt
-                    ? format(parseISO(match.scheduledAt), "yyyy-MM-dd'T'HH:mm")
+                    ? format(toBdWallClock(parseISO(match.scheduledAt)), "yyyy-MM-dd'T'HH:mm")
                     : ""
                 }
                 onChange={(e) => setScheduledAt(e.target.value)}
@@ -671,7 +671,7 @@ function ScheduleDialog({ match, onClose }: ScheduleDialogProps) {
                 } = {};
                 if (week) input.week = Number(week);
                 if (day) input.day = Number(day);
-                if (scheduledAt) input.scheduledAt = new Date(scheduledAt).toISOString();
+                if (scheduledAt) input.scheduledAt = parseBdLocalToUtc(scheduledAt).toISOString();
                 updateMatch.mutate(
                   { id: match.id, input },
                   {

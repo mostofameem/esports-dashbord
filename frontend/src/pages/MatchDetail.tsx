@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/card";
 import { useMatch } from "@/api/hooks/useMatches";
 import type { GoalSummary, MatchDetail as MatchDetailType } from "@/api/types";
-import { cn, toUtcWallClock } from "@/lib/utils";
+import { cn, toBdWallClock } from "@/lib/utils";
 
 const STAGE_LABEL: Record<string, string> = {
   GROUP: "Group Stage",
@@ -67,7 +67,7 @@ export default function MatchDetailPage() {
 }
 
 function MatchDetailView({ match }: { match: MatchDetailType }) {
-  const scheduled = match.scheduledAt ? toUtcWallClock(parseISO(match.scheduledAt)) : null;
+  const scheduled = match.scheduledAt ? toBdWallClock(parseISO(match.scheduledAt)) : null;
   const hasScore = match.scoreA !== null && match.scoreB !== null;
   const completed = match.status === "COMPLETED";
 

@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SectionTitle } from "@/components/SectionTitle";
 import { Loader } from "@/components/Loader";
 import { ErrorState } from "@/components/ErrorState";
+import { MatchCard } from "@/components/MatchCard";
 import { NextMatchSpotlight } from "@/components/NextMatchSpotlight";
 import { PlayerChip } from "@/components/PlayerChip";
 import {
@@ -18,6 +19,7 @@ import {
   MatchRecords,
   PlayerLeaderboards,
 } from "@/components/StatsSections";
+import { useMatches } from "@/api/hooks/useMatches";
 import { useDashboard } from "@/api/hooks/useTournament";
 import { useTournamentStats } from "@/api/hooks/useStats";
 import type { Match } from "@/api/types";
@@ -29,6 +31,7 @@ import { cn } from "@/lib/utils";
  */
 export default function Dashboard() {
   const { data, isLoading, isError, error, refetch } = useDashboard();
+  const upcomingQuery = useMatches({ status: "UPCOMING" });
 
   if (isLoading) {
     return (
@@ -49,6 +52,7 @@ export default function Dashboard() {
   }
 
   const isCompleted = data.status === "COMPLETED";
+  const upcomingMatches = (upcomingQuery.data ?? []).slice(0, 4);
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-8">
@@ -88,6 +92,13 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         )}
+        {upcomingMatches.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {upcomingMatches.map((m) => (
+              <MatchCard key={m.id} match={m} showTime />
+            ))}
+          </div>
+        ) : null}
       </section>
 
       <DashboardStats />
