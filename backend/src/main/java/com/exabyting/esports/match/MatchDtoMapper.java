@@ -58,7 +58,11 @@ public class MatchDtoMapper {
                 m.getScheduledAt(),
                 m.getWeek(),
                 m.getDay(),
-                m.getDisplayOrder()
+                m.getDisplayOrder(),
+                m.getYellowA(),
+                m.getYellowB(),
+                m.getRedA(),
+                m.getRedB()
         );
     }
 
@@ -96,7 +100,11 @@ public class MatchDtoMapper {
                 motm == null ? null : playerMapper.toDto(motm),
                 m.getNotes(),
                 goalSummaries,
-                m.getDisplayOrder()
+                m.getDisplayOrder(),
+                m.getYellowA(),
+                m.getYellowB(),
+                m.getRedA(),
+                m.getRedB()
         );
     }
 

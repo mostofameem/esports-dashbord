@@ -46,6 +46,12 @@ export interface Player {
   ga: number;
   gd: number;
   points: number;
+
+  // Cached discipline columns — recomputed by StandingsService (group-stage only).
+  yellowCards: number;
+  redCards: number;
+  fairPlayPoints: number;
+
   rank: number | null;
   status: PlayerStatus;
 
@@ -103,6 +109,9 @@ export interface StandingRow {
   ga: number;
   gd: number;
   points: number;
+  yellowCards: number;
+  redCards: number;
+  fairPlayPoints: number;
   rank: number;
   status: PlayerStatus;
 }
@@ -143,6 +152,10 @@ export interface Match {
   week: number | null;
   day: number | null;
   displayOrder: number;
+  yellowA: number;
+  yellowB: number;
+  redA: number;
+  redB: number;
 }
 
 export interface Goal {
@@ -191,6 +204,12 @@ export interface Dashboard {
   totalPlayers: number;
   totalGroups: number;
   champion: { playerId: number; name: string; avatarUrl: string | null } | null;
+  cards: { totalYellow: number; totalRed: number };
+  fairPlayLeader: {
+    playerId: number;
+    name: string;
+    fairPlayPoints: number;
+  } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +241,8 @@ export interface TournamentStats {
     playerBName: string;
     totalGoals: number;
   } | null;
+  cards: { totalYellow: number; totalRed: number };
+  fairPlayLeader: PlayerStat | null;
 }
 
 export interface PlayerStat {
@@ -326,6 +347,10 @@ export interface ResultInput {
   motmPlayerId: number | null;
   notes?: string | null;
   goals: GoalInput[];
+  yellowA: number;
+  yellowB: number;
+  redA: number;
+  redB: number;
 }
 
 export interface MatchFilters {

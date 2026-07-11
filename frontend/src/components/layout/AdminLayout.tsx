@@ -64,7 +64,8 @@ function Sidebar() {
           <AdminNavItem key={item.to} {...item} />
         ))}
       </nav>
-      <div className="border-t border-navy-800 p-3">
+      <div className="space-y-2 border-t border-navy-800 p-3">
+        <UserMenu triggerClassName="w-full justify-start" />
         <Button
           asChild
           variant="ghost"
@@ -110,7 +111,7 @@ function AdminNavItem({ to, label, icon: Icon, end }: AdminNavItemProps) {
 
 function TopBar() {
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-navy-700 bg-navy-950/90 px-4 backdrop-blur-md md:px-8">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-navy-700 bg-navy-950/90 px-4 backdrop-blur-md md:hidden">
       <span className="text-display text-sm font-bold uppercase tracking-widest text-gold">
         Admin
       </span>

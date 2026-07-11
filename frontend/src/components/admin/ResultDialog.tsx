@@ -64,6 +64,10 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
   const [motmPlayerId, setMotmPlayerId] = useState<"A" | "B" | "">("");
   const [notes, setNotes] = useState("");
   const [goals, setGoals] = useState<GoalInput[]>([]);
+  const [yellowA, setYellowA] = useState("");
+  const [yellowB, setYellowB] = useState("");
+  const [redA, setRedA] = useState("");
+  const [redB, setRedB] = useState("");
 
   const addGoal = (who: "A" | "B") =>
     setGoals((cur) => [
@@ -122,6 +126,10 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
             : null,
       notes: notes.trim() || null,
       goals: buildGoalsPayload(),
+      yellowA: Number(yellowA) || 0,
+      yellowB: Number(yellowB) || 0,
+      redA: Number(redA) || 0,
+      redB: Number(redB) || 0,
     };
     submitResult.mutate(
       { id: match.id, input: payload },
@@ -207,6 +215,28 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
               <SelectItem value="B">{match.playerBName}</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+
+        <div>
+          <label className="text-xs uppercase tracking-wider text-muted-foreground">
+            Cards
+          </label>
+          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <CardInput
+              playerName={match.playerAName}
+              yellow={yellowA}
+              red={redA}
+              onYellow={setYellowA}
+              onRed={setRedA}
+            />
+            <CardInput
+              playerName={match.playerBName}
+              yellow={yellowB}
+              red={redB}
+              onYellow={setYellowB}
+              onRed={setRedB}
+            />
+          </div>
         </div>
 
         <div>
@@ -309,5 +339,51 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
         </Button>
       </DialogFooter>
     </DialogContent>
+  );
+}
+
+interface CardInputProps {
+  playerName: string;
+  yellow: string;
+  red: string;
+  onYellow: (v: string) => void;
+  onRed: (v: string) => void;
+}
+
+function CardInput({ playerName, yellow, red, onYellow, onRed }: CardInputProps) {
+  return (
+    <div className="rounded-md border border-navy-700 bg-navy-900/30 p-3">
+      <div className="mb-2 truncate text-xs font-semibold text-black">
+        {playerName}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <label className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-amber-300">
+            <span className="inline-block h-2 w-2 rounded-sm bg-amber-400" />
+            Yellow
+          </label>
+          <Input
+            type="number"
+            min={0}
+            value={yellow}
+            onChange={(e) => onYellow(e.target.value)}
+            className="border-amber-500/40 focus-visible:ring-amber-500/30"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-red-300">
+            <span className="inline-block h-2 w-2 rounded-sm bg-red-500" />
+            Red
+          </label>
+          <Input
+            type="number"
+            min={0}
+            value={red}
+            onChange={(e) => onRed(e.target.value)}
+            className="border-red-500/40 focus-visible:ring-red-500/30"
+          />
+        </div>
+      </div>
+    </div>
   );
 }

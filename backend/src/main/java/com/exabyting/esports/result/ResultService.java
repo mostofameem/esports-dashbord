@@ -112,6 +112,10 @@ public class ResultService {
         match.setWinnerId(null);
         match.setMotmPlayerId(null);
         match.setNotes(null);
+        match.setYellowA(0);
+        match.setYellowB(0);
+        match.setRedA(0);
+        match.setRedB(0);
         match.setStatus(MatchStatus.UPCOMING);
         matchRepository.save(match);
         standingsService.recomputeAll();
@@ -132,6 +136,7 @@ public class ResultService {
         if (sa < 0 || sb < 0) {
             throw new IllegalArgumentException("Scores must be non-negative");
         }
+        validateCards(dto.yellowA(), dto.yellowB(), dto.redA(), dto.redB());
 
         // Goal tallies must match the scoreline.
         int goalsForA = 0;
@@ -221,6 +226,10 @@ public class ResultService {
         if (dto.notes() != null) {
             match.setNotes(dto.notes());
         }
+        match.setYellowA(cardOrZero(dto.yellowA()));
+        match.setYellowB(cardOrZero(dto.yellowB()));
+        match.setRedA(cardOrZero(dto.redA()));
+        match.setRedB(cardOrZero(dto.redB()));
         match.setStatus(MatchStatus.COMPLETED);
         matchRepository.save(match);
 
@@ -238,5 +247,18 @@ public class ResultService {
 
     private MatchDetailDto toDetailDto(Match m) {
         return matchDtoMapper.toDetailDto(m);
+    }
+
+    private static int cardOrZero(Integer v) {
+        return v == null || v < 0 ? 0 : v;
+    }
+
+    private static void validateCards(Integer ya, Integer yb, Integer ra, Integer rb) {
+        if (ya != null && ya < 0
+                || yb != null && yb < 0
+                || ra != null && ra < 0
+                || rb != null && rb < 0) {
+            throw new IllegalArgumentException("Card counts must be non-negative");
+        }
     }
 }

@@ -32,6 +32,10 @@ public record MatchDetailDto(
         PlayerDto motm,
         String notes,
         List<GoalSummaryDto> goals,
-        int displayOrder
+        int displayOrder,
+        int yellowA,
+        int yellowB,
+        int redA,
+        int redB
 ) {
 }

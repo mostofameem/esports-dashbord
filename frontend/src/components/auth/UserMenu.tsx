@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  * links to the admin section, and a sign-out action. When signed out, renders
  * a "Login" button pointing at {@code /login}.
  */
-export function UserMenu() {
+export function UserMenu({ triggerClassName }: { triggerClassName?: string } = {}) {
   const { isAuthenticated, user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -46,6 +46,7 @@ export function UserMenu() {
           className={cn(
             "flex h-9 items-center gap-2 rounded-md border border-navy-700 bg-navy-800 px-2",
             "text-sm text-black hover:bg-navy-700 transition-colors",
+            triggerClassName,
           )}
           aria-label="Open user menu"
         >

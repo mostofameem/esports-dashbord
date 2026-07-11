@@ -28,6 +28,10 @@ public record MatchDto(
         Instant scheduledAt,
         Integer week,
         Integer day,
-        int displayOrder
+        int displayOrder,
+        int yellowA,
+        int yellowB,
+        int redA,
+        int redB
 ) {
 }

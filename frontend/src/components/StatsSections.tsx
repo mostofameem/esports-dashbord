@@ -59,6 +59,16 @@ export function HeadlineStats({ stats }: { stats: TournamentStats }) {
           }
           label="% Complete"
         />
+        <StatCard
+          icon={Shield}
+          value={stats.cards.totalYellow}
+          label="Yellow Cards"
+        />
+        <StatCard
+          icon={Shield}
+          value={stats.cards.totalRed}
+          label="Red Cards"
+        />
       </div>
     </section>
   );
@@ -96,6 +106,12 @@ export function PlayerLeaderboards({ stats }: { stats: TournamentStats }) {
       title: "Most Clean Sheets",
       stat: stats.cleanSheets,
       valueLabel: "sheets",
+    },
+    {
+      icon: Shield,
+      title: "Best Fair Play",
+      stat: stats.fairPlayLeader,
+      valueLabel: "FP pts",
     },
   ];
   return (

@@ -17,6 +17,10 @@ import java.util.List;
  * @param notes        optional free-form notes
  * @param goals        per-goal records; non-own-goal sum for A must equal
  *                     {@code scoreA} and for B must equal {@code scoreB}
+ * @param yellowA      yellow cards shown to player A (null → 0)
+ * @param yellowB      yellow cards shown to player B (null → 0)
+ * @param redA         red cards shown to player A (null → 0)
+ * @param redB         red cards shown to player B (null → 0)
  */
 public record ResultDto(
         @NotNull Integer scoreA,
@@ -24,6 +28,10 @@ public record ResultDto(
         Long winnerId,
         Long motmPlayerId,
         String notes,
-        List<GoalInputDto> goals
+        List<GoalInputDto> goals,
+        Integer yellowA,
+        Integer yellowB,
+        Integer redA,
+        Integer redB
 ) {
 }

@@ -137,6 +137,9 @@ public class StandingsService {
             p.setGa(row.ga());
             p.setGd(row.gd());
             p.setPoints(row.points());
+            p.setYellowCards(row.yellowCards());
+            p.setRedCards(row.redCards());
+            p.setFairPlayPoints(row.fairPlayPoints());
             p.setRank(row.rank());
             p.setStatus(row.status());
             playerRepository.save(p);
@@ -170,6 +173,10 @@ public class StandingsService {
             a.ga += o.sb();
             b.gf += o.sb();
             b.ga += o.sa();
+            a.yellow += o.yellowA();
+            b.yellow += o.yellowB();
+            a.red += o.redA();
+            b.red += o.redB();
             if (o.sa() > o.sb()) {
                 a.wins++;
                 b.losses++;
@@ -237,6 +244,10 @@ public class StandingsService {
                 a.ga += o.sb();
                 b.gf += o.sb();
                 b.ga += o.sa();
+                a.yellow += o.yellowA();
+                b.yellow += o.yellowB();
+                a.red += o.redA();
+                b.red += o.redB();
                 if (o.sa() > o.sb()) {
                     a.wins++;
                     a.points += 3;
@@ -360,16 +371,18 @@ public class StandingsService {
         }
         RemainingMatch m = remaining.get(idx);
         // Three synthetic outcomes, each appended to the completed list.
+        // Card counts are zeroed — the simulator only cares about W/D/L outcomes
+        // for qualifying-status enumeration, not discipline tallies.
         // A wins 1-0.
-        completed.add(new Outcome(m.aId(), m.bId(), 1, 0));
+        completed.add(new Outcome(m.aId(), m.bId(), 1, 0, 0, 0, 0, 0));
         enumerateAndScore(completed, remaining, players, qualifyingSpots, safeCount, totalRuns, idx + 1);
         completed.remove(completed.size() - 1);
         // Draw 1-1.
-        completed.add(new Outcome(m.aId(), m.bId(), 1, 1));
+        completed.add(new Outcome(m.aId(), m.bId(), 1, 1, 0, 0, 0, 0));
         enumerateAndScore(completed, remaining, players, qualifyingSpots, safeCount, totalRuns, idx + 1);
         completed.remove(completed.size() - 1);
         // B wins 0-1.
-        completed.add(new Outcome(m.aId(), m.bId(), 0, 1));
+        completed.add(new Outcome(m.aId(), m.bId(), 0, 1, 0, 0, 0, 0));
         enumerateAndScore(completed, remaining, players, qualifyingSpots, safeCount, totalRuns, idx + 1);
         completed.remove(completed.size() - 1);
     }
@@ -392,6 +405,9 @@ public class StandingsService {
                     row.ga(),
                     row.gd(),
                     row.points(),
+                    row.yellowCards(),
+                    row.redCards(),
+                    row.fairPlayPoints(),
                     i + 1,
                     status
             ));
@@ -415,13 +431,17 @@ public class StandingsService {
                     .thenComparing(row -> row.player().getName().toLowerCase());
 
     /** Immutable snapshot of a completed match — keeps the simulator out of JPA. */
-    private record Outcome(Long aId, Long bId, int sa, int sb) {
+    private record Outcome(Long aId, Long bId, int sa, int sb, int yellowA, int yellowB, int redA, int redB) {
         static Outcome from(Match m) {
             return new Outcome(
                     m.getPlayerAId(),
                     m.getPlayerBId(),
                     m.getScoreA() == null ? 0 : m.getScoreA(),
-                    m.getScoreB() == null ? 0 : m.getScoreB());
+                    m.getScoreB() == null ? 0 : m.getScoreB(),
+                    m.getYellowA(),
+                    m.getYellowB(),
+                    m.getRedA(),
+                    m.getRedB());
         }
     }
 
@@ -439,6 +459,8 @@ public class StandingsService {
         int gf;
         int ga;
         int points;
+        int yellow;
+        int red;
 
         Accumulator(Player player) {
             this.player = player;
@@ -448,9 +470,14 @@ public class StandingsService {
             return gf - ga;
         }
 
+        int fairPlay() {
+            return yellow + 2 * red;
+        }
+
         StandingRow toRow(int rank, PlayerStatus status) {
             return new StandingRow(
-                    player, played, wins, draws, losses, gf, ga, gd(), points, rank, status);
+                    player, played, wins, draws, losses, gf, ga, gd(), points,
+                    yellow, red, fairPlay(), rank, status);
         }
     }
 }

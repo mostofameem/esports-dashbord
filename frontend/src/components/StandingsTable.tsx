@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 
-import { StatusBadge } from "@/components/StatusBadge";
 import {
   Table,
   TableBody,
@@ -48,12 +47,12 @@ export function StandingsTable({
               <>
                 <TableHead className="text-center">GA</TableHead>
                 <TableHead className="text-center">GD</TableHead>
+                <TableHead className="text-center text-amber-300">YC</TableHead>
+                <TableHead className="text-center text-red-300">RC</TableHead>
+                <TableHead className="text-center">FP</TableHead>
               </>
             )}
             <TableHead className="text-center font-display text-gold">Pts</TableHead>
-            {compact ? null : (
-              <TableHead className="text-center">Status</TableHead>
-            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -112,16 +111,20 @@ export function StandingsTable({
                       {row.gd > 0 ? "+" : ""}
                       {row.gd}
                     </TableCell>
+                    <TableCell className="text-center text-amber-300">
+                      {row.yellowCards || 0}
+                    </TableCell>
+                    <TableCell className="text-center text-red-300">
+                      {row.redCards || 0}
+                    </TableCell>
+                    <TableCell className="text-center text-muted-foreground">
+                      {row.fairPlayPoints || 0}
+                    </TableCell>
                   </>
                 )}
                 <TableCell className="text-center font-display font-bold text-gold">
                   {row.points}
                 </TableCell>
-                {compact ? null : (
-                  <TableCell className="text-center">
-                    <StatusBadge status={row.status} />
-                  </TableCell>
-                )}
               </TableRow>
             );
           })}
