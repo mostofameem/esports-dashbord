@@ -79,6 +79,7 @@ function MatchDetailView({ match }: { match: MatchDetailType }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <InfoCard match={match} scheduled={scheduled} />
         <ScorersCard match={match} />
+        <CardsCard match={match} />
       </div>
 
       {match.notes ? <NotesCard notes={match.notes} /> : null}
@@ -349,6 +350,97 @@ function ScorerList({ name, goals, align }: ScorerListProps) {
         </ul>
       )}
     </div>
+  );
+}
+
+function CardsCard({ match }: { match: MatchDetailType }) {
+  const total =
+    match.yellowA + match.yellowB + match.redA + match.redB;
+
+  return (
+    <Card className="lg:col-span-3">
+      <CardHeader className="pb-2">
+        <h3 className="text-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Cards
+        </h3>
+      </CardHeader>
+      <CardContent>
+        {total > 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CardColumn
+              name={match.playerAName}
+              yellow={match.yellowA}
+              red={match.redA}
+              align="left"
+            />
+            <CardColumn
+              name={match.playerBName}
+              yellow={match.yellowB}
+              red={match.redB}
+              align="right"
+            />
+          </div>
+        ) : (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No cards shown in this match.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+interface CardColumnProps {
+  name: string;
+  yellow: number;
+  red: number;
+  align: "left" | "right";
+}
+
+function CardColumn({ name, yellow, red, align }: CardColumnProps) {
+  const none = yellow === 0 && red === 0;
+  return (
+    <div className={cn(align === "right" && "text-right")}>
+      <p className="mb-2 truncate text-sm font-medium text-accent">{name}</p>
+      {none ? (
+        <span className="text-xs text-muted-foreground">—</span>
+      ) : (
+        <div
+          className={cn(
+            "flex flex-wrap gap-3",
+            align === "right" && "justify-end",
+          )}
+        >
+          {yellow > 0 ? <CardBadge color="yellow" count={yellow} /> : null}
+          {red > 0 ? <CardBadge color="red" count={red} /> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface CardBadgeProps {
+  color: "yellow" | "red";
+  count: number;
+}
+
+function CardBadge({ color, count }: CardBadgeProps) {
+  const rectClass = color === "yellow" ? "bg-amber-400" : "bg-red-500";
+  const textClass = color === "yellow" ? "text-amber-300" : "text-red-300";
+  const label = color === "yellow" ? "Yellow" : "Red";
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-sm"
+      title={`${label}: ${count}`}
+    >
+      <span
+        className={cn("h-4 w-3 rounded-[2px]", rectClass)}
+        aria-hidden
+      />
+      <span className={cn("font-semibold tabular-nums", textClass)}>
+        {count}
+      </span>
+    </span>
   );
 }
 
