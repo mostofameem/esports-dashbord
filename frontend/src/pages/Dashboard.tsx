@@ -52,7 +52,7 @@ export default function Dashboard() {
   }
 
   const isCompleted = data.status === "COMPLETED";
-  const upcomingMatches = (upcomingQuery.data ?? []).slice(0, 4);
+  const upcomingMatches = (upcomingQuery.data ?? []).slice(1, 5);
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-8">
