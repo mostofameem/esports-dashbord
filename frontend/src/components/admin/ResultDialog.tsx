@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
+import { ErrorState } from "@/components/ErrorState";
+import { Loader } from "@/components/Loader";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,8 +22,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { useSubmitResult } from "@/api/hooks/useMatches";
-import type { GoalInput, Match, MatchStage } from "@/api/types";
+import {
+  useEditResult,
+  useMatch,
+  useSubmitResult,
+} from "@/api/hooks/useMatches";
+import type { GoalInput, Match, MatchDetail, MatchStage } from "@/api/types";
 
 const STAGE_ABBR: Record<MatchStage, string> = {
   GROUP: "GRP",
@@ -37,10 +43,9 @@ interface ResultDialogProps {
 }
 
 /**
- * Result-entry dialog. Only opens for UPCOMING / LIVE matches — finished
- * matches are fully locked (no edit, no clear). The body remounts on each
- * open because the parent gates with `match ? <Body /> : null`, so local
- * state initializes fresh every time.
+ * Result-entry dialog. Opens for UPCOMING / LIVE (first-time submission via
+ * POST) and COMPLETED (edit via PUT — refetches MatchDetail to prefill score,
+ * MOTM, cards, notes, and per-goal rows).
  */
 export function ResultDialog({ match, onClose }: ResultDialogProps) {
   return (
@@ -51,23 +56,89 @@ export function ResultDialog({ match, onClose }: ResultDialogProps) {
       }}
     >
       {match ? (
-        <ResultDialogBody match={match} onClose={onClose} />
+        <ResultDialogLoader match={match} onClose={onClose} />
       ) : null}
     </Dialog>
   );
 }
 
-function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => void }) {
+/**
+ * For COMPLETED matches, fetch MatchDetail so goal rows (minute/own-goal) can
+ * be prefilled. UPCOMING/LIVE matches have nothing to prefill — skip straight
+ * to the body. The body itself remounts on each open because the parent gates
+ * with `match ? <Body /> : null`, so local state initializes fresh.
+ */
+function ResultDialogLoader({ match, onClose }: { match: Match; onClose: () => void }) {
+  const isEdit = match.status === "COMPLETED";
+  const detailQuery = useMatch(isEdit ? match.id : undefined);
+  if (isEdit) {
+    if (detailQuery.isLoading) {
+      return <Loader label="Loading match…" />;
+    }
+    if (detailQuery.isError) {
+      return (
+        <ErrorState
+          message={
+            detailQuery.error instanceof Error
+              ? detailQuery.error.message
+              : undefined
+          }
+          onRetry={() => void detailQuery.refetch()}
+        />
+      );
+    }
+    return (
+      <ResultDialogBody
+        match={match}
+        initial={detailQuery.data ?? null}
+        onClose={onClose}
+      />
+    );
+  }
+  return <ResultDialogBody match={match} initial={null} onClose={onClose} />;
+}
+
+interface ResultDialogBodyProps {
+  match: Match;
+  initial: MatchDetail | null;
+  onClose: () => void;
+}
+
+function ResultDialogBody({ match, initial, onClose }: ResultDialogBodyProps) {
+  const isEdit = match.status === "COMPLETED";
   const submitResult = useSubmitResult();
-  const [scoreA, setScoreA] = useState("");
-  const [scoreB, setScoreB] = useState("");
-  const [motmPlayerId, setMotmPlayerId] = useState<"A" | "B" | "">("");
-  const [notes, setNotes] = useState("");
-  const [goals, setGoals] = useState<GoalInput[]>([]);
-  const [yellowA, setYellowA] = useState("");
-  const [yellowB, setYellowB] = useState("");
-  const [redA, setRedA] = useState("");
-  const [redB, setRedB] = useState("");
+  const editResult = useEditResult();
+  const [scoreA, setScoreA] = useState(
+    initial && initial.scoreA != null ? String(initial.scoreA) : "",
+  );
+  const [scoreB, setScoreB] = useState(
+    initial && initial.scoreB != null ? String(initial.scoreB) : "",
+  );
+  const [motmPlayerId, setMotmPlayerId] = useState<"A" | "B" | "">(
+    initial && initial.motmPlayerId != null
+      ? initial.motmPlayerId === match.playerAId
+        ? "A"
+        : "B"
+      : "",
+  );
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [goals, setGoals] = useState<GoalInput[]>(
+    initial
+      ? initial.goals.map((g) => ({
+          playerId: g.playerId,
+          minute: g.minute,
+          ownGoal: g.ownGoal,
+        }))
+      : [],
+  );
+  const [yellowA, setYellowA] = useState(
+    initial ? String(initial.yellowA ?? 0) : "",
+  );
+  const [yellowB, setYellowB] = useState(
+    initial ? String(initial.yellowB ?? 0) : "",
+  );
+  const [redA, setRedA] = useState(initial ? String(initial.redA ?? 0) : "");
+  const [redB, setRedB] = useState(initial ? String(initial.redB ?? 0) : "");
 
   const addGoal = (who: "A" | "B") =>
     setGoals((cur) => [
@@ -103,7 +174,8 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
 
   const isDraw = sa === sb;
   const knockoutBlock = match.stage !== "GROUP" && isDraw;
-  const disabled = !scoreA || !scoreB || knockoutBlock || submitResult.isPending;
+  const pending = submitResult.isPending || editResult.isPending;
+  const disabled = !scoreA || !scoreB || knockoutBlock || pending;
 
   const handleSubmit = () => {
     if (knockoutBlock) {
@@ -131,16 +203,17 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
       redA: Number(redA) || 0,
       redB: Number(redB) || 0,
     };
-    submitResult.mutate(
+    const mutation = isEdit ? editResult : submitResult;
+    mutation.mutate(
       { id: match.id, input: payload },
       {
         onSuccess: () => {
-          toast({ title: "Result submitted" });
+          toast({ title: isEdit ? "Result updated" : "Result submitted" });
           onClose();
         },
         onError: (e) =>
           toast({
-            title: "Submit failed",
+            title: isEdit ? "Update failed" : "Submit failed",
             description: e.message,
             variant: "destructive",
           }),
@@ -152,7 +225,7 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>
-          Enter result — match #{match.id}
+          {isEdit ? "Edit result" : "Enter result"} — match #{match.id}
         </DialogTitle>
         <DialogDescription>
           {match.playerAName} vs {match.playerBName} ·{" "}
@@ -160,11 +233,18 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
         </DialogDescription>
       </DialogHeader>
 
-      <div className="rounded-md border border-red-500/60 bg-red-950/50 px-3 py-2 text-sm font-medium text-red-200">
-        <strong className="font-semibold">Final submission:</strong> Once you
-        click submit, this result cannot be edited or cleared. Verify the
-        score, MOTM, and goal details carefully.
-      </div>
+      {isEdit ? (
+        <div className="rounded-md border border-amber-500/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+          Editing a finished match — standings, scorers, and bracket will
+          recompute on save.
+        </div>
+      ) : (
+        <div className="rounded-md border border-red-500/60 bg-red-950/50 px-3 py-2 text-sm font-medium text-red-200">
+          <strong className="font-semibold">Final submission:</strong> Once you
+          click submit, this result cannot be edited or cleared. Verify the
+          score, MOTM, and goal details carefully.
+        </div>
+      )}
 
       <div className="space-y-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
@@ -335,7 +415,7 @@ function ResultDialogBody({ match, onClose }: { match: Match; onClose: () => voi
           Cancel
         </Button>
         <Button variant="gold" disabled={disabled} onClick={handleSubmit}>
-          Submit result
+          {isEdit ? "Save changes" : "Submit result"}
         </Button>
       </DialogFooter>
     </DialogContent>

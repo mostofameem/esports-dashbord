@@ -169,6 +169,23 @@ export function useSubmitResult() {
   });
 }
 
+export function useEditResult() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: ResultInput }) =>
+      api.put(`/admin/matches/${id}/result`, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.matches.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.standings.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.scorers.top() });
+      qc.invalidateQueries({ queryKey: queryKeys.knockout.bracket() });
+      qc.invalidateQueries({ queryKey: queryKeys.tournament.dashboard() });
+      qc.invalidateQueries({ queryKey: queryKeys.stats.tournament() });
+      qc.invalidateQueries({ queryKey: queryKeys.players.all() });
+    },
+  });
+}
+
 export function useClearResult() {
   const qc = useQueryClient();
   return useMutation({

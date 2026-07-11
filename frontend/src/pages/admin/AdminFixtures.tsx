@@ -225,7 +225,7 @@ export default function AdminFixtures() {
       <SectionTitle
         kicker="Schedule"
         title="Fixture management"
-        description="Click an upcoming or live match row to enter its result. Drag to reorder, pencil to reschedule."
+        description="Click an upcoming or live match row to enter its result, or double-click a finished match to edit. Drag to reorder, pencil to reschedule."
         actions={
           <Button variant="gold" onClick={() => setGenerateOpen(true)}>
             <Wand2 className="h-4 w-4" />
@@ -362,6 +362,7 @@ export default function AdminFixtures() {
                           onEditSchedule={() => setEditing(m)}
                           onDelete={() => setDeleting(m)}
                           onRowClick={() => setEnteringResult(m)}
+                          onRowDoubleClick={() => setEnteringResult(m)}
                           tinted={anyFilterActive}
                         />
                       ))}
@@ -405,10 +406,10 @@ interface SortableMatchRowProps {
   onToggle: () => void;
   onEditSchedule: () => void;
   onDelete: () => void;
-  // Clicking anywhere on the row (except interactive children) opens the
-  // result dialog when the match is UPCOMING or LIVE. COMPLETED/CANCELLED
-  // rows are read-only.
+  // Single-click opens the result dialog for UPCOMING/LIVE matches.
   onRowClick: () => void;
+  // Double-click opens the result dialog in edit mode for COMPLETED matches.
+  onRowDoubleClick: () => void;
   // Visual tint applied to every row when filters narrow the view.
   tinted: boolean;
 }
@@ -422,10 +423,12 @@ function SortableMatchRow({
   onEditSchedule,
   onDelete,
   onRowClick,
+  onRowDoubleClick,
   tinted,
 }: SortableMatchRowProps) {
   const isUpcoming = match.status === "UPCOMING";
   const isLive = match.status === "LIVE";
+  const isCompleted = match.status === "COMPLETED";
   const canEnterResult = isUpcoming || isLive;
   // Any match is draggable regardless of status — no validation on reorder.
   const {
@@ -451,15 +454,24 @@ function SortableMatchRow({
     onRowClick();
   };
 
+  const handleRowDoubleClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, a")) return;
+    if (!isCompleted) return;
+    onRowDoubleClick();
+  };
+
   return (
     <TableRow
       ref={setNodeRef}
       onClick={canEnterResult ? handleRowClick : undefined}
+      onDoubleClick={isCompleted ? handleRowDoubleClick : undefined}
       className={cn(
         "border-navy-800",
         tinted && "bg-amber-500/5",
         isDragging && "opacity-50",
-        canEnterResult && "cursor-pointer hover:bg-navy-800/40",
+        (canEnterResult || isCompleted) &&
+          "cursor-pointer hover:bg-navy-800/40",
       )}
       style={{
         transform: CSS.Transform.toString(transform),
