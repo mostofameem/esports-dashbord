@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import confetti from "canvas-confetti";
 import { Link } from "react-router-dom";
 import {
   Calendar,
@@ -8,6 +10,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SectionTitle } from "@/components/SectionTitle";
 import { Loader } from "@/components/Loader";
 import { ErrorState } from "@/components/ErrorState";
@@ -22,7 +25,8 @@ import {
 import { useMatches } from "@/api/hooks/useMatches";
 import { useDashboard } from "@/api/hooks/useTournament";
 import { useTournamentStats } from "@/api/hooks/useStats";
-import type { Match } from "@/api/types";
+import { useBracket } from "@/api/hooks/useKnockout";
+import type { Dashboard as DashboardData, Match } from "@/api/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +36,18 @@ import { cn } from "@/lib/utils";
 export default function Dashboard() {
   const { data, isLoading, isError, error, refetch } = useDashboard();
   const upcomingQuery = useMatches({ status: "UPCOMING" });
+  const upcomingMatches = upcomingQuery.data ?? [];
+
+  // Only fetch the bracket when there are no upcoming matches left — that's
+  // the one case where we need its champion for the spotlight/celebration.
+  const hasUpcoming = upcomingMatches.length > 0;
+  const bracketQuery = useBracket({
+    enabled: !hasUpcoming && !upcomingQuery.isLoading,
+  });
+  const bracketChampion = hasUpcoming ? null : bracketQuery.data?.champion ?? null;
+
+  // Called before any early-return so the hook order stays stable.
+  useChampionCelebration(data, bracketChampion);
 
   if (isLoading) {
     return (
@@ -52,7 +68,8 @@ export default function Dashboard() {
   }
 
   const isCompleted = data.status === "COMPLETED";
-  const upcomingMatches = (upcomingQuery.data ?? []).slice(1, 5);
+  const champion = isCompleted ? data.champion ?? bracketChampion : bracketChampion;
+  const upcomingSlice = upcomingMatches.slice(1, 5);
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-8">
@@ -85,6 +102,8 @@ export default function Dashboard() {
               </Card>
             );
           })()
+        ) : champion ? (
+          <ChampionSpotlight champion={champion} />
         ) : (
           <Card>
             <CardContent className="flex items-center justify-center py-12 text-sm text-muted-foreground">
@@ -92,9 +111,9 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         )}
-        {upcomingMatches.length > 0 ? (
+        {upcomingSlice.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {upcomingMatches.map((m) => (
+            {upcomingSlice.map((m) => (
               <MatchCard key={m.id} match={m} showTime />
             ))}
           </div>
@@ -151,6 +170,69 @@ function DashboardStats() {
   );
 }
 
+interface Champion {
+  playerId: number;
+  name: string;
+  avatarUrl: string | null;
+}
+
+/**
+ * Fires a one-shot confetti burst when the dashboard mounts with a champion.
+ * The effect keys on the champion's identity so re-renders (refetches) during
+ * the same session won't re-trigger it. Returns nothing — purely a side effect.
+ */
+function useChampionCelebration(
+  data: DashboardData | undefined,
+  bracketChampion: Champion | null,
+) {
+  const champion =
+    data && data.status === "COMPLETED"
+      ? (data.champion ?? bracketChampion)
+      : bracketChampion;
+
+  useEffect(() => {
+    if (!champion) return;
+
+    const colors = ["#fbbf24", "#f97316", "#ffffff", "#facc15"];
+    const end = Date.now() + 1200;
+
+    // Initial central cannon.
+    confetti({
+      particleCount: 160,
+      spread: 100,
+      startVelocity: 45,
+      origin: { y: 0.6 },
+      colors,
+    });
+
+    // Side cannons for a few seconds — the classic stadium celebration.
+    const frame = window.setInterval(() => {
+      if (Date.now() > end) {
+        window.clearInterval(frame);
+        return;
+      }
+      confetti({
+        particleCount: 6,
+        angle: 60,
+        spread: 70,
+        origin: { x: 0, y: 0.7 },
+        colors,
+      });
+      confetti({
+        particleCount: 6,
+        angle: 120,
+        spread: 70,
+        origin: { x: 1, y: 0.7 },
+        colors,
+      });
+    }, 220);
+
+    return () => window.clearInterval(frame);
+    // Re-run only when the champion identity actually changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [champion?.playerId, champion?.name, champion?.avatarUrl]);
+}
+
 interface ChampionProps {
   playerId: number;
   name: string;
@@ -182,6 +264,58 @@ function ChampionCard({ playerId, name, avatarUrl }: ChampionProps) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+interface ChampionSpotlightProps {
+  champion: Champion;
+}
+
+/**
+ * Champion presentation reused in the "Next Match" slot once the tournament is
+ * COMPLETED — same warm/spotlight visual language as NextMatchSpotlight, but
+ * the two-player VS becomes a single crowned winner with a gold halo.
+ */
+function ChampionSpotlight({ champion }: ChampionSpotlightProps) {
+  const initial = (champion.name ?? "?").charAt(0).toUpperCase();
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gold/25 via-white to-gold/20 p-6 ring-1 ring-inset ring-gold/50 shadow-[0_10px_40px_-12px_rgba(251,191,36,0.5)] sm:p-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_120%_at_50%_-30%,_rgba(251,191,36,0.4),_transparent_65%)]"
+      />
+      <div className="relative flex items-center justify-between">
+        <span className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-gold/20 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.25em] text-amber-700">
+          <Trophy className="h-3.5 w-3.5" />
+          Champion
+        </span>
+        <span className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Tournament winner
+        </span>
+      </div>
+
+      <div className="relative mt-6 flex flex-col items-center gap-4 text-center">
+        <Link to={`/players/${champion.playerId}`} className="group">
+          <Avatar className="h-28 w-28 ring-4 ring-gold/60 transition-transform group-hover:scale-105 sm:h-32 sm:w-32">
+            {champion.avatarUrl ? (
+              <AvatarImage src={champion.avatarUrl} alt={champion.name} />
+            ) : null}
+            <AvatarFallback className="bg-gold/20 font-display text-3xl font-bold text-amber-700">
+              {initial}
+            </AvatarFallback>
+          </Avatar>
+        </Link>
+        <div className="space-y-1">
+          <p className="font-display text-3xl font-black uppercase tracking-tight text-black sm:text-4xl">
+            {champion.name}
+          </p>
+          <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-amber-700">
+            <Trophy className="h-4 w-4" />
+            Champion of the tournament
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -15,10 +15,11 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryClient";
 import type { Bracket, BracketSeed } from "@/api/types";
 
-export function useBracket() {
+export function useBracket(options?: { enabled?: boolean }) {
   return useQuery<Bracket>({
     queryKey: queryKeys.knockout.bracket(),
     queryFn: () => api.get("/public/knockout/bracket"),
+    enabled: options?.enabled ?? true,
   });
 }
 
